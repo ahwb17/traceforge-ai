@@ -49,7 +49,7 @@ services:
       MINIO_SECRET_KEY: ${MINIO_SECRET_KEY:-minioadmin}
     command: minio server /minio_data --console-address ":9001"
     ports:
-      - "9000:9000"
+      - "19000:9000"
       - "9001:9001"
     volumes:
       - devflow_minio_data:/minio_data
