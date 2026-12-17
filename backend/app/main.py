@@ -42,7 +42,7 @@ def _cors_origin_regex() -> str | None:
     return r"^https?://(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$"
 
 
-def create_app() -> FastAPI:
+def create_app() -> FastAPI: 
     app = FastAPI(title=settings.app_name, version="0.1.0")
 
     @app.exception_handler(MilvusUnavailableError)
@@ -84,7 +84,16 @@ def create_app() -> FastAPI:
 
     @app.on_event("startup")
     async def create_demo_tables() -> None:
-        # 课程项目默认自动建表；生产风格流程会在后续加入 Alembic 迁移。
+        # 生产环境只消费已经由 Alembic 升级过的 schema，避免多实例启动时竞态修改数据库。
+        if settings.app_env.lower() == "production":
+            from app.services.rag.vector_store import milvus_runtime_status
+
+            app.state.rag_vector_status = milvus_runtime_status()
+            if settings.auto_sync_enabled:
+                app.state.repo_sync_task = asyncio.create_task(periodic_repo_sync_loop())
+            return
+
+        # 开发和演示环境保留自动建表与旧数据库兼容逻辑。
         Base.metadata.create_all(bind=engine)
         inspector = inspect(engine)
         if "users" in inspector.get_table_names():
@@ -109,9 +118,15 @@ def create_app() -> FastAPI:
                     connection.execute(text("ALTER TABLE repositories ADD COLUMN github_token_encrypted TEXT"))
         if "workflow_runs" in inspector.get_table_names():
             columns = {column["name"] for column in inspector.get_columns("workflow_runs")}
-            if "jobs" not in columns:
-                with engine.begin() as connection:
+            with engine.begin() as connection:
+                if "jobs" not in columns:
                     connection.execute(text("ALTER TABLE workflow_runs ADD COLUMN jobs JSON"))
+                if "head_sha" not in columns:
+                    connection.execute(text("ALTER TABLE workflow_runs ADD COLUMN head_sha VARCHAR(64)"))
+                if "head_branch" not in columns:
+                    connection.execute(text("ALTER TABLE workflow_runs ADD COLUMN head_branch VARCHAR(300)"))
+                if "pull_request_number" not in columns:
+                    connection.execute(text("ALTER TABLE workflow_runs ADD COLUMN pull_request_number INTEGER"))
         for table_name in ["code_symbols", "code_relations"]:
             if table_name in inspector.get_table_names():
                 columns = {column["name"] for column in inspector.get_columns(table_name)}

@@ -132,6 +132,9 @@ def _workflow_payload(run: WorkflowRun) -> dict:
     return {
         "id": str(run.id),
         "name": run.name,
+        "head_sha": run.head_sha,
+        "head_branch": run.head_branch,
+        "pull_request_number": run.pull_request_number,
         "status": run.status,
         "conclusion": run.conclusion,
         "jobs": run.jobs or [],
@@ -177,6 +180,14 @@ def _related_files_from_logs(logs: str | None) -> list[str]:
 
 
 def _related_pr_for_run(db: Session, run: WorkflowRun) -> PullRequest | None:
+    if run.pull_request_number:
+        exact = (
+            db.query(PullRequest)
+            .filter(PullRequest.repo_id == run.repo_id, PullRequest.number == run.pull_request_number)
+            .one_or_none()
+        )
+        if exact:
+            return exact
     candidates = (
         db.query(PullRequest)
         .options(selectinload(PullRequest.files))
@@ -187,11 +198,16 @@ def _related_pr_for_run(db: Session, run: WorkflowRun) -> PullRequest | None:
     )
     if not candidates:
         return None
+    if run.head_sha:
+        sha_matches = [pr for pr in candidates if pr.head_sha and pr.head_sha == run.head_sha]
+        if len(sha_matches) == 1:
+            return sha_matches[0]
     logs = f"{run.name}\n{run.logs_text or ''}".lower()
     for pr in candidates:
         if pr.head_branch and pr.head_branch.lower() in logs:
             return pr
-    return candidates[0]
+    # Do not attach evidence from an arbitrary recent PR.
+    return None
 
 
 def _snapshot_summary(snapshot: dict) -> dict:
@@ -364,6 +380,12 @@ def _build_ci_analysis_context(db: Session, run: WorkflowRun, conversation_id: U
     chat_evidence = _conversation_evidence(db, run, conversation_id, semantic_query)
     context = {
         "repo_id": str(run.repo_id),
+        "workflow_identity": {
+            "run_id": run.github_run_id,
+            "head_sha": run.head_sha,
+            "head_branch": run.head_branch,
+            "pull_request_number": run.pull_request_number,
+        },
         "plan": _ci_plan(),
         "failed_jobs": failed_jobs,
         "failed_steps": failed_steps,

@@ -46,6 +46,9 @@ class CIDebugAgent(BaseAgent):
         job_hint = f"失败 job：{', '.join(failed_job_names[:3])}。" if failed_job_names else ""
         step_hint = f"失败 step：{', '.join(failed_steps[:3])}。" if failed_steps else ""
         root_cause = self._infer_root_cause(failure_type, first_error, failed_job_names, failed_steps)
+        confirmed_evidence = self._confirmed_evidence(first_error, failed_job_names, failed_steps, related_files)
+        hypotheses = self._possible_causes(failure_type)
+        verification_steps = ["在相同 commit 上本地复现失败命令", "修复后重新运行原失败 job"]
         fix_steps = self._fix_steps(failure_type, related_files)
         is_merge_blocking = self._is_merge_blocking(input_data, failure_type)
         blocking_reason = (
@@ -76,7 +79,10 @@ class CIDebugAgent(BaseAgent):
             executed_steps=executed_steps,
             first_error=first_error,
             root_cause=root_cause,
-            possible_causes=self._possible_causes(failure_type),
+            possible_causes=hypotheses,
+            confirmed_evidence=confirmed_evidence,
+            hypotheses=hypotheses,
+            verification_steps=verification_steps,
             fix_steps=fix_steps,
             debug_steps=["查看失败 job 的首个错误块", "本地复现对应命令", "检查最近 PR 修改的相关文件", "修复后重新运行失败 job 和完整 workflow"],
             related_files=related_files,
@@ -87,7 +93,7 @@ class CIDebugAgent(BaseAgent):
 
     def _merge_with_fallback(self, output: dict[str, Any], fallback: dict[str, Any]) -> dict[str, Any]:
         merged = {**fallback, **output}
-        for key in ["plan", "executed_steps", "possible_causes", "fix_steps", "debug_steps", "related_files"]:
+        for key in ["plan", "executed_steps", "possible_causes", "confirmed_evidence", "hypotheses", "verification_steps", "fix_steps", "debug_steps", "related_files"]:
             if not merged.get(key):
                 merged[key] = fallback[key]
         for key in ["failure_summary", "failure_type", "root_cause", "blocking_reason"]:
@@ -98,6 +104,24 @@ class CIDebugAgent(BaseAgent):
         if not merged.get("first_error"):
             merged["first_error"] = fallback["first_error"]
         return merged
+
+    def _confirmed_evidence(
+        self,
+        first_error: str | None,
+        failed_job_names: list[str],
+        failed_steps: list[str],
+        related_files: list[str],
+    ) -> list[str]:
+        evidence = []
+        if failed_job_names:
+            evidence.append(f"失败 job：{', '.join(failed_job_names[:3])}")
+        if failed_steps:
+            evidence.append(f"失败 step：{', '.join(failed_steps[:3])}")
+        if first_error:
+            evidence.append(f"首个错误块：{first_error[:500]}")
+        if related_files:
+            evidence.append(f"日志中出现的相关文件：{', '.join(related_files[:8])}")
+        return evidence
 
     def _classify_failure(self, logs: str) -> str:
         ordered_rules = [

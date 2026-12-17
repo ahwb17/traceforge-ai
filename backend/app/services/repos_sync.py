@@ -122,6 +122,11 @@ async def sync_repository(db: Session, repo: Repository, payload: RepoSyncReques
             if run is None:
                 run = WorkflowRun(repo_id=repo.id, github_run_id=item.get("id"), name=item.get("name") or "workflow")
                 db.add(run)
+            run.head_sha = item.get("head_sha") or run.head_sha
+            run.head_branch = item.get("head_branch") or run.head_branch
+            associated_prs = item.get("pull_requests") or []
+            if associated_prs:
+                run.pull_request_number = associated_prs[0].get("number")
             run.name = item.get("name") or run.name
             run.status = item.get("status") or "unknown"
             run.conclusion = item.get("conclusion")

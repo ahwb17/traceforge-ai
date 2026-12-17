@@ -15,10 +15,14 @@ type WorkflowRun = {
   jobs?: Array<{ name?: string; conclusion?: string; steps?: Array<{ name?: string; conclusion?: string }> }>;
 };
 
+type CIAnalysis = {
+  result?: { failure_summary?: string; root_cause?: string; confirmed_evidence?: string[]; hypotheses?: string[]; verification_steps?: string[] };
+};
+
 export default function CIPage() {
   const [runs, setRuns] = useState<WorkflowRun[]>([]);
   const [selected, setSelected] = useState<WorkflowRun | null>(null);
-  const [analysis, setAnalysis] = useState("");
+  const [analysis, setAnalysis] = useState<CIAnalysis | null>(null);
 
   useEffect(() => {
     apiGet<Repository[]>("/api/repos").then((repos) => {
@@ -33,8 +37,8 @@ export default function CIPage() {
 
   async function analyze() {
     if (!selected) return;
-    const data = await apiPost(`/api/workflow-runs/${selected.id}/analyze`, {});
-    setAnalysis(JSON.stringify(data, null, 2));
+    const data = await apiPost<CIAnalysis>(`/api/workflow-runs/${selected.id}/analyze`, {});
+    setAnalysis(data);
   }
 
   return (
@@ -79,7 +83,14 @@ export default function CIPage() {
           )}
           {selected?.logs_text && <pre className="mt-3 max-h-44 overflow-auto rounded-md border border-line bg-panel p-3 text-xs text-slate-700">{selected.logs_text}</pre>}
           <PrimaryButton onClick={analyze} disabled={!selected} className="mt-4">分析失败原因</PrimaryButton>
-          {analysis && <pre className="mt-4 max-h-[520px] overflow-auto rounded-md border border-slate-800 bg-slate-950 p-4 text-xs text-slate-100">{analysis}</pre>}
+          {analysis?.result && <div className="mt-4 space-y-3 text-sm">
+            <p className="rounded-md bg-teal-50 p-3 text-slate-700">{analysis.result.root_cause || analysis.result.failure_summary}</p>
+            <div className="grid gap-3 md:grid-cols-3">
+              {([['已确认证据', analysis.result.confirmed_evidence], ['推测原因', analysis.result.hypotheses], ['验证步骤', analysis.result.verification_steps]] as const).map(([title, items]) => (
+                <div key={title} className="rounded-md border border-line bg-panel p-3"><div className="font-medium text-ink">{title}</div><ul className="mt-2 list-disc space-y-1 pl-5 text-xs text-slate-600">{(items ?? []).map((item) => <li key={item}>{item}</li>)}</ul></div>
+              ))}
+            </div>
+          </div>}
         </Card>
       </div>
     </>

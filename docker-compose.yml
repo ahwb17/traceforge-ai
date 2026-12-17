@@ -62,12 +62,25 @@ services:
     environment:
       ETCD_ENDPOINTS: etcd:2379
       MINIO_ADDRESS: minio:9000
+    volumes:
+      - ./milvus/milvus.yaml:/milvus/configs/milvus.yaml:ro
     ports:
       - "19530:19530"
       - "9091:9091"
     depends_on:
       - etcd
       - minio
+
+  attu:
+    image: zilliz/attu:latest
+    container_name: devflow-ai-attu
+    restart: unless-stopped
+    environment:
+      MILVUS_URL: milvus:19530
+    ports:
+      - "9092:3000"
+    depends_on:
+      - milvus
 
 volumes:
   devflow_postgres_data:

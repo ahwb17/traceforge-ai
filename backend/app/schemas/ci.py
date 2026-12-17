@@ -10,6 +10,9 @@ class WorkflowRunResponse(BaseModel):
     id: UUID
     repo_id: UUID
     name: str
+    head_sha: str | None = None
+    head_branch: str | None = None
+    pull_request_number: int | None = None
     status: str
     conclusion: str | None = None
     html_url: str | None = None

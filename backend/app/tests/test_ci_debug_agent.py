@@ -17,3 +17,5 @@ async def test_ci_debug_agent_includes_failed_job_context() -> None:
     )
     assert result["failure_type"] == "test"
     assert "pytest" in result["failure_summary"]
+    assert result["confirmed_evidence"]
+    assert result["verification_steps"]

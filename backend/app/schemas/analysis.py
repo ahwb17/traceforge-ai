@@ -72,6 +72,9 @@ class CIDebugOutput(BaseModel):
     first_error: str | None = None
     root_cause: str = ""
     possible_causes: list[str] = []
+    confirmed_evidence: list[str] = []
+    hypotheses: list[str] = []
+    verification_steps: list[str] = []
     fix_steps: list[str] = []
     debug_steps: list[str] = []
     related_files: list[str] = []

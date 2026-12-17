@@ -45,3 +45,7 @@ devflow_demo.db
 Thumbs.db
 .idea/
 .vscode/
+
+.appdata/
+backend/start-dev.cmd
+frontend/start-dev.cmd

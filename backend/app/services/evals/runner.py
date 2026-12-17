@@ -1,4 +1,6 @@
 from typing import Any
+import json
+from pathlib import Path
 from uuid import UUID
 
 from sqlalchemy.orm import Session
@@ -115,16 +117,11 @@ async def run_basic_eval(db: Session | None = None, repo_id: str | None = None) 
         kept=len(retrieval_items),
     )
 
-    ci_result = await ci_agent.run(
-        {
-            "name": "backend-test",
-            "status": "completed",
-            "conclusion": "failure",
-            "jobs": [{"name": "pytest", "conclusion": "failure", "steps": [{"name": "Run tests", "conclusion": "failure"}]}],
-            "logs_text": "pytest tests/test_api.py FAILED AssertionError",
-        },
-        {},
-    )
+    case_path = Path(__file__).with_name("ci_cases.json")
+    ci_cases = json.loads(case_path.read_text(encoding="utf-8"))
+    ci_results = [await ci_agent.run({"name": case["id"], "status": "completed", "conclusion": "failure", "jobs": [], "logs_text": case["logs"]}, {}) for case in ci_cases]
+    ci_accuracy = sum(result.get("failure_type") == case["expected_type"] for result, case in zip(ci_results, ci_cases)) / len(ci_cases)
+    ci_result = ci_results[0]
     ci_text = " ".join(
         [
             str(ci_result.get("failure_summary") or ""),
@@ -199,6 +196,7 @@ async def run_basic_eval(db: Session | None = None, repo_id: str | None = None) 
         "skill_registry_coverage": round(skill_registry_coverage, 4),
         "skill_entrypoint_accuracy": round(skill_entrypoint_accuracy, 4),
         "ci_pytest_failure_detection": round(ci_pytest_failure_detection, 4),
+        "ci_failure_type_accuracy": round(ci_accuracy, 4),
         "json_schema_pass_rate": round(json_schema_pass_rate, 4),
         "rag_quality": rag_quality,
         "context_compression": {

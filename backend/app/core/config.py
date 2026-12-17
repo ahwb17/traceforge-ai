@@ -1,3 +1,4 @@
+from pydantic import model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -88,6 +89,17 @@ class Settings(BaseSettings):
     auto_sync_limit: int = 50
 
     model_config = SettingsConfigDict(env_file=("../.env", ".env"), env_file_encoding="utf-8", extra="ignore")
+
+    @model_validator(mode="after")
+    def validate_runtime_safety(self) -> "Settings":
+        if self.app_env.lower() == "production":
+            if self.demo_mode:
+                raise ValueError("生产环境必须设置 DEMO_MODE=false")
+            if self.token_encryption_key == "change-me-in-local-dev":
+                raise ValueError("生产环境必须设置 TOKEN_ENCRYPTION_KEY")
+            if not self.github_webhook_secret:
+                raise ValueError("生产环境必须设置 GITHUB_WEBHOOK_SECRET")
+        return self
 
 
 settings = Settings()

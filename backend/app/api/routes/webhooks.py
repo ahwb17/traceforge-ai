@@ -15,6 +15,8 @@ router = APIRouter()
 
 def verify_signature(body: bytes, signature: str | None) -> None:
     if not settings.github_webhook_secret:
+        if settings.app_env.lower() == "production":
+            raise HTTPException(status_code=503, detail="生产环境未配置 GitHub webhook 密钥")
         return
     if not signature or not signature.startswith("sha256="):
         raise HTTPException(status_code=401, detail="缺少 GitHub webhook 签名")

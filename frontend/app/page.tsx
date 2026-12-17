@@ -248,6 +248,9 @@ type CIAnalysisResult = {
   first_error?: string | null;
   root_cause?: string;
   possible_causes?: string[];
+  confirmed_evidence?: string[];
+  hypotheses?: string[];
+  verification_steps?: string[];
   fix_steps?: string[];
   debug_steps?: string[];
   related_files?: string[];
@@ -4055,6 +4058,15 @@ function CIAnalysisOverlay({
                   <pre className="mt-3 max-h-56 overflow-auto whitespace-pre-wrap rounded-md border border-rose-200 bg-rose-50 p-3 text-xs leading-5 text-rose-900">{analysis.first_error}</pre>
                 </section>
               )}
+
+              <section className="rounded-md border border-line bg-white p-4">
+                <h4 className="text-sm font-semibold text-ink">证据与验证</h4>
+                <div className="mt-3 grid gap-3 lg:grid-cols-3">
+                  <AnalysisBulletList title="已确认证据" items={analysis.confirmed_evidence ?? []} emptyLabel="暂无直接证据。" />
+                  <AnalysisBulletList title="推测原因" items={analysis.hypotheses ?? analysis.possible_causes ?? []} emptyLabel="暂无推测原因。" tone="warn" />
+                  <AnalysisBulletList title="验证步骤" items={analysis.verification_steps ?? []} emptyLabel="暂无验证步骤。" />
+                </div>
+              </section>
 
               <section className="rounded-md border border-line bg-white p-4">
                 <h4 className="text-sm font-semibold text-ink">根因与修复</h4>

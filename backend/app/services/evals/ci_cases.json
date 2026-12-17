@@ -1,0 +1,8 @@
+[
+  {"id":"pytest-assertion","logs":"pytest tests/test_api.py FAILED AssertionError: expected 200","expected_type":"test"},
+  {"id":"npm-dependency","logs":"npm ERR! Cannot find module 'zod'","expected_type":"dependency"},
+  {"id":"typescript-build","logs":"next build failed with Type error in app/page.tsx","expected_type":"build"},
+  {"id":"permission","logs":"Error: EACCES: permission denied, open '/app/cache'","expected_type":"permission"},
+  {"id":"missing-secret","logs":"Error: environment variable DATABASE_URL is not set","expected_type":"environment"},
+  {"id":"lint","logs":"ruff check failed: F401 unused import","expected_type":"lint"}
+]
